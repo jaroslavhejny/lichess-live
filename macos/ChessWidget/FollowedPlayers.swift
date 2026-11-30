@@ -61,6 +61,8 @@ private enum FollowedError: LocalizedError {
 
 struct FollowedPlayersView: View {
     @ObservedObject var model: FollowedPlayersModel
+    let selectedGameID: String?
+    let onWatch: (FollowedPlayer) -> Void
     @State private var expanded = true
     @State private var showOffline = false
     @AppStorage("moveNotificationsEnabled") private var notificationsEnabled = false
@@ -119,6 +121,12 @@ struct FollowedPlayersView: View {
             if player.isPlaying { Text("Playing").font(.caption).foregroundStyle(.green) }
             else if player.isOnline == nil { Text("Unknown").font(.caption).foregroundStyle(.secondary) }
             Spacer()
+            if player.gameURL != nil {
+                Button(selectedGameID == player.status?.playingId ? "Watching" : "Watch") { onWatch(player) }
+                    .disabled(selectedGameID == player.status?.playingId)
+                    .font(.caption)
+                    .help("Watch this game with Lichess's spectator delay")
+            }
             if let gameURL = player.gameURL { Link("Open game", destination: gameURL).font(.caption) }
         }.padding(.vertical, 4)
     }

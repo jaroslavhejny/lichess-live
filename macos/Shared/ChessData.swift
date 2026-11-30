@@ -21,7 +21,7 @@ func visibleClocks(_ clocks: String?) -> String? {
 struct Selection: Codable {
     let round: String
     let game: String
-    let name: String
+    var name: String
     var gameURL: URL? = nil
 }
 struct SavedPosition: Codable {
@@ -34,6 +34,10 @@ struct SavedPosition: Codable {
     let black: String?
     let lastMove: String?
     let clocks: String?
+    let timeControl: String?
+    let lastMoveSquares: String?
+    let whiteRating: Int?
+    let blackRating: Int?
 }
 
 func loadPosition(for selection: Selection) -> SavedPosition? {
@@ -43,14 +47,17 @@ func loadPosition(for selection: Selection) -> SavedPosition? {
     return position
 }
 
-func savePosition(_ fen: String, for selection: Selection, white: String? = nil, black: String? = nil, lastMove: String? = nil, clocks: String? = nil) {
+func savePosition(_ fen: String, for selection: Selection, white: String? = nil, black: String? = nil, lastMove: String? = nil, clocks: String? = nil, resetTimeControl: Bool = false, lastMoveSquares: String? = nil, whiteRating: Int? = nil, blackRating: Int? = nil) {
     guard let current = loadSelection(), current.round == selection.round, current.game == selection.game,
           let groupID, let defaults = UserDefaults(suiteName: groupID) else { return }
     let old = loadPosition(for: selection)
     let samePosition = old?.fen == fen
     let position = SavedPosition(round: selection.round, game: selection.game, fen: fen, updatedAt: Date(),
         evaluation: samePosition ? old?.evaluation : nil, white: white ?? old?.white, black: black ?? old?.black,
-        lastMove: lastMove ?? (samePosition ? old?.lastMove : nil), clocks: clocks ?? (samePosition ? old?.clocks : nil))
+        lastMove: lastMove ?? (samePosition ? old?.lastMove : nil), clocks: clocks ?? (samePosition ? old?.clocks : nil),
+        timeControl: resetTimeControl ? nil : old?.timeControl,
+        lastMoveSquares: lastMoveSquares ?? (samePosition && !resetTimeControl ? old?.lastMoveSquares : nil),
+        whiteRating: whiteRating ?? (resetTimeControl ? nil : old?.whiteRating), blackRating: blackRating ?? (resetTimeControl ? nil : old?.blackRating))
     guard let data = try? JSONEncoder().encode(position) else { return }
     defaults.set(data, forKey: positionKey)
 }
@@ -59,9 +66,25 @@ func saveEvaluation(_ evaluation: String, fen: String, for selection: Selection)
     guard let current = loadSelection(), current.round == selection.round, current.game == selection.game,
           let position = loadPosition(for: selection), position.fen == fen,
           let groupID, let defaults = UserDefaults(suiteName: groupID),
-          let data = try? JSONEncoder().encode(SavedPosition(round: position.round, game: position.game, fen: position.fen, updatedAt: position.updatedAt, evaluation: evaluation, white: position.white, black: position.black, lastMove: position.lastMove, clocks: position.clocks)) else { return false }
+          let data = try? JSONEncoder().encode(SavedPosition(round: position.round, game: position.game, fen: position.fen, updatedAt: position.updatedAt, evaluation: evaluation, white: position.white, black: position.black, lastMove: position.lastMove, clocks: position.clocks, timeControl: position.timeControl, lastMoveSquares: position.lastMoveSquares, whiteRating: position.whiteRating, blackRating: position.blackRating)) else { return false }
     defaults.set(data, forKey: positionKey)
     return true
+}
+
+func saveTimeControl(_ timeControl: String, for selection: Selection) {
+    guard let current = loadSelection(), current.round == selection.round, current.game == selection.game,
+          current.gameURL == selection.gameURL, let position = loadPosition(for: selection),
+          let groupID, let defaults = UserDefaults(suiteName: groupID),
+          let data = try? JSONEncoder().encode(SavedPosition(round: position.round, game: position.game, fen: position.fen, updatedAt: position.updatedAt, evaluation: position.evaluation, white: position.white, black: position.black, lastMove: position.lastMove, clocks: position.clocks, timeControl: timeControl, lastMoveSquares: position.lastMoveSquares, whiteRating: position.whiteRating, blackRating: position.blackRating)) else { return }
+    defaults.set(data, forKey: positionKey)
+}
+
+func clearEvaluation(for selection: Selection) {
+    guard let current = loadSelection(), current.round == selection.round, current.game == selection.game,
+          let position = loadPosition(for: selection), let groupID,
+          let defaults = UserDefaults(suiteName: groupID),
+          let data = try? JSONEncoder().encode(SavedPosition(round: position.round, game: position.game, fen: position.fen, updatedAt: position.updatedAt, evaluation: nil, white: position.white, black: position.black, lastMove: position.lastMove, clocks: position.clocks, timeControl: position.timeControl, lastMoveSquares: position.lastMoveSquares, whiteRating: position.whiteRating, blackRating: position.blackRating)) else { return }
+    defaults.set(data, forKey: positionKey)
 }
 
 struct BroadcastList: Decodable { let active: [Broadcast]; let upcoming: [Broadcast]? }

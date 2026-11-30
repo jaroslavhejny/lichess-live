@@ -57,7 +57,7 @@ struct PositionWidgetView: View {
                 if family == .systemMedium {
                     GeometryReader { geometry in
                         HStack(spacing: 0) {
-                            BoardView(fen: fen)
+                            BoardView(fen: fen, lastMoveSquares: entry.details?.lastMoveSquares)
                                 .unredacted()
                                 .frame(width: geometry.size.height, height: geometry.size.height)
                             information
@@ -65,7 +65,7 @@ struct PositionWidgetView: View {
                         }
                     }
                 } else {
-                    BoardView(fen: fen)
+                    BoardView(fen: fen, lastMoveSquares: entry.details?.lastMoveSquares)
                         .unredacted()
                         .overlay(alignment: .bottomTrailing) {
                             if let evaluation = entry.evaluation {
@@ -90,7 +90,9 @@ struct PositionWidgetView: View {
                     Text(entry.status).font(.caption2).multilineTextAlignment(.center)
                 }.padding()
             }
-        }.containerBackground(.background, for: .widget)
+        }
+        .widgetURL(URL(string: "chessbroadcast://open"))
+        .containerBackground(.background, for: .widget)
     }
 
     private var information: some View {
@@ -106,8 +108,16 @@ struct PositionWidgetView: View {
                 Spacer(minLength: 2)
                 metric("EVALUATION", value: entry.evaluation ?? "—")
             }
-            if let clocks = visibleClocks(entry.details?.clocks) {
-                metric("CLOCKS · LAST REPORTED", value: clocks)
+            if visibleClocks(entry.details?.clocks) != nil || entry.details?.timeControl != nil {
+                HStack(alignment: .top, spacing: 8) {
+                    if let clocks = visibleClocks(entry.details?.clocks) {
+                        metric("CLOCKS · LAST REPORTED", value: clocks)
+                    }
+                    if let timeControl = entry.details?.timeControl {
+                        Spacer(minLength: 2)
+                        metric("TIME CONTROL", value: timeControl)
+                    }
+                }
             }
             HStack(spacing: 3) {
                 Text(entry.status.isEmpty ? "Updated" : entry.status + " ·")

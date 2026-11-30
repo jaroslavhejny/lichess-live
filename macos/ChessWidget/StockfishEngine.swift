@@ -5,6 +5,7 @@ import Combine
 final class StockfishEngine: ObservableObject {
     @Published private(set) var status = "Waiting for a position"
     @Published private(set) var evaluation: String?
+    @Published private(set) var isTransitioning = false
     private(set) var evaluatedFEN: String?
     var onEvaluation: ((Int, Int, Int?) -> Void)?
     private var process: Process?
@@ -17,6 +18,8 @@ final class StockfishEngine: ObservableObject {
     private var analyzing = false
     private var generation = 0
     private var engineName = "Stockfish"
+    private var enabled = true
+    private var stopping = false
 
     private struct Position {
         let fen: String
@@ -33,21 +36,47 @@ final class StockfishEngine: ObservableObject {
         pending = nil
         evaluation = nil
         evaluatedFEN = nil
-        status = "Waiting for a position"
+        status = enabled ? "Waiting for a position" : "Engine off"
         if analyzing { send("stop") }
     }
 
     func shutdown() {
         onEvaluation = nil
+        setEnabled(false)
+    }
+
+    func setEnabled(_ value: Bool) {
+        guard enabled != value else { return }
+        enabled = value
+        generation += 1
         pending = nil
-        output?.fileHandleForReading.readabilityHandler = nil
-        if process?.isRunning == true { process?.terminate() }
+        current = nil
+        evaluation = nil
+        evaluatedFEN = nil
+        if value {
+            status = stopping ? "Stopping Stockfish…" : "Waiting for a position"
+        } else {
+            output?.fileHandleForReading.readabilityHandler = nil
+            if process != nil { stopping = true }
+            if process?.isRunning == true {
+                isTransitioning = true
+                status = "Stopping Stockfish…"
+                process?.terminate()
+            } else if process != nil {
+                isTransitioning = true
+                status = "Stopping Stockfish…"
+            } else {
+                isTransitioning = false
+                status = "Engine off"
+            }
+        }
     }
 
     func analyze(fen: String, ply: Int) {
-        guard !fen.contains("\n"), !fen.contains("\r") else { return }
+        guard enabled, !fen.contains("\n"), !fen.contains("\r") else { return }
         pending = Position(fen: fen, ply: ply, generation: generation)
         if process == nil { start() }
+        else if stopping || process?.isRunning != true { return }
         else if analyzing { send("stop") }
         else if ready { startPending() }
     }
@@ -55,6 +84,7 @@ final class StockfishEngine: ObservableObject {
     private func start() {
         guard let path = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("stockfish"),
               FileManager.default.isExecutableFile(atPath: path.path) else {
+            isTransitioning = false
             status = "Stockfish is unavailable in this build"
             return
         }
@@ -77,10 +107,12 @@ final class StockfishEngine: ObservableObject {
         do {
             try child.run()
             process = child; input = stdin; output = stdout
+            isTransitioning = true
             status = "Starting Stockfish…"
             send("uci")
         } catch {
             stdout.fileHandleForReading.readabilityHandler = nil
+            isTransitioning = false
             status = "Could not start Stockfish: \(error.localizedDescription)"
         }
     }
@@ -102,13 +134,14 @@ final class StockfishEngine: ObservableObject {
     }
 
     private func receive(_ data: Data) {
+        guard enabled, !stopping else { return }
         buffer += String(decoding: data, as: UTF8.self)
         while let newline = buffer.firstIndex(of: "\n") {
             let line = String(buffer[..<newline]).trimmingCharacters(in: .whitespacesAndNewlines)
             buffer.removeSubrange(...newline)
             if line.hasPrefix("id name ") { engineName = String(line.dropFirst("id name ".count)) }
             else if line == "uciok" { send("setoption name Threads value 1"); send("isready") }
-            else if line == "readyok" { ready = true; if !analyzing { startPending() } }
+            else if line == "readyok" { ready = true; isTransitioning = false; if !analyzing { startPending() } }
             else if line.hasPrefix("info "), !line.contains(" lowerbound"), !line.contains(" upperbound"), var position = current {
                 let parts = line.split(separator: " ")
                 if let i = parts.firstIndex(of: "score"), i + 2 < parts.count, let raw = Int(parts[i + 2]), ["cp", "mate"].contains(parts[i + 1]) {
@@ -145,8 +178,14 @@ final class StockfishEngine: ObservableObject {
     private func terminated(code: Int32) {
         output?.fileHandleForReading.readabilityHandler = nil
         process = nil; input = nil; output = nil
-        current = nil; pending = nil; ready = false; analyzing = false
-        status = "Stockfish stopped (\(code))"
+        current = nil; ready = false; analyzing = false; stopping = false; buffer = ""
+        isTransitioning = false
+        if enabled {
+            if pending != nil { start() } else { status = "Stockfish stopped (\(code))" }
+        } else {
+            pending = nil
+            status = "Engine off"
+        }
     }
 
     deinit {
