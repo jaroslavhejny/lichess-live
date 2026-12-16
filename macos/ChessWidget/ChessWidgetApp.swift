@@ -859,7 +859,7 @@ struct TokenSettings: View {
                 SecureField("lip_…", text: $token)
                 Button("Save") { saveToken() }.disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            Text("Optional. The token helps with broadcast limits and lets you see followed players. Enable study:read and follow:read.")
+            Text("Optional. Use a token with follow:read to see followed players. It is also used for broadcast requests. No study:read permission is needed.")
                 .font(.caption).foregroundStyle(.secondary).padding(.leading, 108)
             Link("Create a token on Lichess ↗", destination: URL(string: "https://lichess.org/account/oauth/token")!).font(.caption).padding(.leading, 108)
             if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(.red) }
@@ -894,8 +894,7 @@ struct TokenSettings: View {
                 return
             }
             let scopes = Set(details.scopes.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
-            let missing = ["study:read", "follow:read"].filter { !scopes.contains($0) }
-            checkMessage = "Token belongs to \(details.userId). " + (missing.isEmpty ? "Permissions study:read and follow:read are present." : "Missing permissions: \(missing.joined(separator: ", ")).")
+            checkMessage = "Token belongs to \(details.userId). " + (scopes.contains("follow:read") ? "Permission follow:read is present." : "Missing permission: follow:read.")
         } catch { checkMessage = "Token check failed: \(error.localizedDescription)" }
     }
 }

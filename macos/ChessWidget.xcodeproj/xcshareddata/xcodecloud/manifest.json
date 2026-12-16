@@ -1,0 +1,9 @@
+{
+  "id" : "d08c9d3d-4177-4a71-9b38-97fa4565c195",
+  "targets" : [
+    {
+      "id" : "72fca3ec-04c9-465c-9f10-10e5e89dbee6",
+      "name" : "ChessWidget"
+    }
+  ]
+}
