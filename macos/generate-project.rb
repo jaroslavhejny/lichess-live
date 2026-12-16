@@ -37,6 +37,7 @@ widget.resources_build_phase.add_file_reference(assets)
 widget.source_build_phase.add_file_reference(widget_group.new_file('ChessPositionWidget.swift'))
 app.add_dependency(widget)
 engine_phase = app.new_shell_script_build_phase('Embed Stockfish')
+engine_phase.always_out_of_date = '1'
 engine_phase.shell_script = '/bin/sh "${SRCROOT}/scripts/embed-stockfish.sh"'
 engine_phase.show_env_vars_in_log = '0'
 phase = app.new_copy_files_build_phase('Embed App Extensions')

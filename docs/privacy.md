@@ -1,6 +1,6 @@
 # Privacy Policy for Chess Broadcast Widget
 
-Last updated: November 26, 2026
+Last updated: December 16, 2026
 
 Jaroslav Hejný operates Chess Broadcast Widget. For privacy questions, contact jaroslavhejny(at)email.cz.
 
@@ -10,7 +10,7 @@ The app connects to Lichess to retrieve broadcasts, game positions, and related 
 
 ## Optional access token
 
-You may add a Lichess personal access token in Settings. The app stores the token in macOS Keychain and sends it to Lichess when making authenticated requests, including when checking the token. You can remove the saved token in Settings and revoke it through your Lichess account. The widget may make anonymous requests to Lichess when fetching a stale position independently.
+You may add a Lichess personal access token in Settings. The app requires only the `follow:read` permission to show followed players; it also uses the token for broadcast requests. It stores the token in macOS Keychain and sends it to Lichess when making authenticated requests, including when checking the token. The app does not send the token or followed-player data to the developer. You can remove the saved token in Settings and revoke it through your Lichess account. The widget may make anonymous requests to Lichess when fetching a stale position independently.
 
 ## Information on your Mac
 
